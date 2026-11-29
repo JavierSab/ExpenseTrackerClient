@@ -2,6 +2,13 @@
 
 A small Jetpack Compose app that adds expenses to a Google Sheet that splits travel expenses.
 
+**Spreadsheet template:** the app is built around the
+[Group Expense/Settlement Tracker v2](https://docs.google.com/spreadsheets/d/15dIsmI73BLXvk0NrWxhtQsPFLRadefFj8HI38C4v6Rg/edit)
+template by **rmalaysianpf**, which does all the splitting and settlement maths. The
+Google Sheet is the app's only backend. Make your own copy of the template
+(*File → Make a copy*), fill in the *Setup* tab, and connect that copy in the app. All
+credit for the spreadsheet goes to its author.
+
 **Connect a Google Sheet**: paste the link to any Google Sheet. The app checks whether
 your Google account currently has edit access to it and shows the status (checking /
 edit access granted / view only / not shared / error) for every sheet you've ever
@@ -27,12 +34,14 @@ The date is written as an ISO date (`2026-11-29`), so the column's own date form
 ## 1. Google Cloud setup (one time)
 
 1. Create a project at https://console.cloud.google.com and **enable the Google Sheets API**.
-2. Configure the **OAuth consent screen**. External + "Testing" mode is fine. Add the Google accounts that will use the app as **test users**.
+2. Configure the **OAuth consent screen** (Google Auth Platform → Audience) as External. Either:
+   - keep it in **Testing** and add every user as a **test user** (their sign-in expires every 7 days), or
+   - **Publish** it without verification: anyone can sign in after accepting a one-time "Google hasn't verified this app" warning (up to 100 users). This is what we use for sharing with travel companions.
 3. Create an **OAuth client ID** of type **Android**:
    - Package name: the value of `expense.applicationId` (default `com.example.expensesplitter`).
-   - SHA-1: the fingerprint of the key that signs the app. For debug builds, run
-     `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android`
-     or `./gradlew signingReport`.
+   - SHA-1: the fingerprint of the key that signs the app. Run `./gradlew signingReport` and
+     use the `debug` and `release` SHA-1s. Create **one Android client per key** (one for
+     debug, one for release), both with the same package name.
    - No client ID needs to go into the code. Google matches the app by its package name and signature.
 4. Each user's Google account must have **edit access** to whichever spreadsheet they connect in the app (see below) — the owner shares the sheet with them the normal way, from Google Sheets' own Share dialog.
 
@@ -77,6 +86,48 @@ gradle wrapper --gradle-version 8.11.1   # once, if you don't use Android Studio
 ```
 
 Requirements: JDK 17, Android SDK 35, a device with Google Play services (minSdk 26).
+
+### Release build (for sharing)
+
+Release APKs are signed with a private key that **is not in this repo**. Gradle reads
+it from `~/.gradle/gradle.properties`:
+
+```properties
+expense.release.storeFile=/home/<you>/.android-keys/expense-splitter-release.jks
+expense.release.storePassword=...
+expense.release.keyAlias=expense-splitter
+expense.release.keyPassword=...
+```
+
+To create a key on a new machine (only if you've never had one; otherwise restore the backup):
+
+```bash
+keytool -genkeypair -keystore ~/.android-keys/expense-splitter-release.jks -storetype PKCS12 \
+  -alias expense-splitter -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then build:
+
+```bash
+./gradlew assembleRelease
+# -> app/build/outputs/apk/release/app-release.apk
+```
+
+Without those properties `assembleRelease` produces an unsigned APK, which can't be installed.
+
+> **Back up the keystore and its passwords** (e.g. in a password manager). Android
+> only installs an update that is signed with the same key as the installed app, and the
+> Google sign-in is tied to the key's SHA-1. If the key is lost, everyone has to uninstall
+> and reinstall, and you have to register a new OAuth client.
+
+## 5. Share with your travel companions
+
+The app is shared as an APK file. There is no Play Store listing.
+
+1. Build `app-release.apk` (above) and send it over WhatsApp/Telegram, or upload it to Google Drive and share the link.
+2. On their phone, they open the file and allow **Install unknown apps** for the app they opened it from (once). If Play Protect warns that the app is unrecognised, tap **More details → Install anyway**.
+3. Share your copy of the spreadsheet with each person's Google account as **Editor**, and send them its link to paste in the app.
+4. For updates, send the new APK; installing it over the old one keeps their connected sheets. This only works if it's signed with the same release key.
 
 ## Notes
 

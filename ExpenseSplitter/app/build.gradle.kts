@@ -31,10 +31,31 @@ android {
         buildConfigField("String", "EXCLUDED_NAME_PATTERN", cfg("expense.excludedNamePattern", "(?i)^person\\s+[a-z0-9]{1,2}$").javaLiteral())
     }
 
+    // Release signing. The keystore and passwords live outside the repo, in
+    // ~/.gradle/gradle.properties (expense.release.*), so they are never committed.
+    // Without them, assembleRelease still builds but produces an unsigned APK.
+    val releaseStore = (project.findProperty("expense.release.storeFile") as String?)?.trim()
+    signingConfigs {
+        if (!releaseStore.isNullOrEmpty()) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = cfg("expense.release.storePassword")
+                keyAlias = cfg("expense.release.keyAlias")
+                keyPassword = cfg("expense.release.keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
+    }
+    lint {
+        // AGP 8.7's lint crashes on Android Studio's bundled JDK 25 ("25.0.4.1" version
+        // string) during release builds. Remove this once AGP is upgraded.
+        checkReleaseBuilds = false
     }
     buildFeatures {
         compose = true
