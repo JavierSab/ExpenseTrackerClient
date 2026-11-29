@@ -21,7 +21,7 @@ class SheetsViewModel : ViewModel() {
     /** Set by the current Activity; used to obtain OAuth tokens. */
     var authorizer: GoogleAuthorizer? = null
 
-    private val drive = DriveClient {
+    private fun sheets(id: String) = SheetsClient(id) {
         authorizer?.accessToken() ?: throw AuthException("The app is not ready yet. Please retry.")
     }
 
@@ -65,22 +65,23 @@ class SheetsViewModel : ViewModel() {
         val existing = entries.find { it.id == id }
         upsert(existing?.copy(status = AccessStatus.CHECKING) ?: SheetEntry(id, id, AccessStatus.CHECKING))
         viewModelScope.launch {
-            val updated = runCatching { drive.fileAccess(id) }.fold(
-                onSuccess = { access ->
+            val updated = runCatching {
+                val client = sheets(id)
+                val title = client.title()
+                title to client.canEdit(title)
+            }.fold(
+                onSuccess = { (title, canEdit) ->
                     SheetEntry(
                         id = id,
-                        title = access.name,
-                        status = when {
-                            access.canEdit -> AccessStatus.GRANTED
-                            access.canRead -> AccessStatus.VIEW_ONLY
-                            else -> AccessStatus.NOT_SHARED
-                        },
+                        title = title.ifBlank { id },
+                        // Reaching this point means the title was readable, so at least view access.
+                        status = if (canEdit) AccessStatus.GRANTED else AccessStatus.VIEW_ONLY,
                         lastCheckedMillis = System.currentTimeMillis(),
                         addedMillis = existing?.addedMillis ?: System.currentTimeMillis(),
                     )
                 },
                 onFailure = { e ->
-                    val notShared = e is DriveApiException && (e.code == 403 || e.code == 404)
+                    val notShared = e is SheetsApiException && (e.code == 403 || e.code == 404)
                     val knownTitle = existing?.let { if (it.title != it.id) it.title else null }
                     SheetEntry(
                         id = id,

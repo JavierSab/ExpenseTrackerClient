@@ -13,10 +13,17 @@ class SheetsClient(
 ) {
     private val base = "https://sheets.googleapis.com/v4/spreadsheets/$spreadsheetId"
 
-    /** Returns one grid (rows of formatted cell strings) per requested A1 range. */
-    suspend fun batchGet(ranges: List<String>): List<List<List<String>>> {
+    /**
+     * Returns one grid per requested A1 range. Cells are formatted strings as shown in
+     * the sheet, or with [unformatted] the raw values ("12.5", "true", date serials).
+     */
+    suspend fun batchGet(
+        ranges: List<String>,
+        unformatted: Boolean = false,
+    ): List<List<List<String>>> {
         val query = ranges.joinToString("&") { "ranges=" + encode(it) }
-        val json = call("GET", "$base/values:batchGet?$query&majorDimension=ROWS")
+        val render = if (unformatted) "&valueRenderOption=UNFORMATTED_VALUE" else ""
+        val json = call("GET", "$base/values:batchGet?$query&majorDimension=ROWS$render")
         val valueRanges = json.optJSONArray("valueRanges") ?: JSONArray()
         return ranges.indices.map { i ->
             valueRanges.optJSONObject(i)?.optJSONArray("values").toGrid()
@@ -37,6 +44,34 @@ class SheetsClient(
             .put("valueInputOption", "USER_ENTERED")
             .put("data", data)
         call("POST", "$base/values:batchUpdate", body)
+    }
+
+    /** The spreadsheet's name. Fails with 403/404 if the account can't open it. */
+    suspend fun title(): String =
+        call("GET", "$base?fields=properties.title")
+            .optJSONObject("properties")?.optString("title").orEmpty()
+
+    /**
+     * Whether the account can edit the spreadsheet. The Sheets API has no "what can I do"
+     * call, so this sends a no-op edit (setting the title to its current value) and
+     * treats 403 as view-only. Nothing in the sheet changes.
+     */
+    suspend fun canEdit(currentTitle: String): Boolean {
+        val body = JSONObject().put(
+            "requests", JSONArray().put(
+                JSONObject().put(
+                    "updateSpreadsheetProperties", JSONObject()
+                        .put("properties", JSONObject().put("title", currentTitle))
+                        .put("fields", "title")
+                )
+            )
+        )
+        return try {
+            call("POST", "$base:batchUpdate", body)
+            true
+        } catch (e: SheetsApiException) {
+            if (e.code == 403) false else throw e
+        }
     }
 
     private suspend fun call(method: String, url: String, body: JSONObject? = null): JSONObject =

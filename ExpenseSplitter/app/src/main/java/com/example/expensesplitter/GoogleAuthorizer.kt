@@ -28,7 +28,7 @@ class GoogleAuthorizer(activity: ComponentActivity) {
 
     private val client = Identity.getAuthorizationClient(activity)
     private val request = AuthorizationRequest.builder()
-        .setRequestedScopes(listOf(Scope(SHEETS_SCOPE), Scope(DRIVE_METADATA_SCOPE)))
+        .setRequestedScopes(listOf(Scope(SHEETS_SCOPE)))
         .build()
 
     private var pending: CompletableDeferred<String>? = null
@@ -92,8 +92,5 @@ class GoogleAuthorizer(activity: ComponentActivity) {
     companion object {
         private const val TAG = "GoogleAuthorizer"
         const val SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
-        /** Read-only file metadata (name, sharing capabilities) for any file the
-         * account can see — used to check access to a sheet without reading its data. */
-        const val DRIVE_METADATA_SCOPE = "https://www.googleapis.com/auth/drive.metadata.readonly"
     }
 }

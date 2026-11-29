@@ -36,9 +36,8 @@ The date is written as an ISO date (`2026-11-29`), so the column's own date form
    - No client ID needs to go into the code. Google matches the app by its package name and signature.
 4. Each user's Google account must have **edit access** to whichever spreadsheet they connect in the app (see below) — the owner shares the sheet with them the normal way, from Google Sheets' own Share dialog.
 
-The app asks for two scopes the first time it starts, showing an account picker and a consent screen:
-- `https://www.googleapis.com/auth/spreadsheets` — read and write the values of sheets the account can access.
-- `https://www.googleapis.com/auth/drive.metadata.readonly` — read a file's name and sharing capabilities, used only to show accurate permission status for each connected sheet.
+The app asks for a single scope the first time it starts, showing an account picker and a consent screen:
+- `https://www.googleapis.com/auth/spreadsheets` — read and write the sheets the account can access. Access status for each connected sheet is also checked through this scope: reading the title shows view access, and a no-op edit (setting the title to its current value) shows edit access.
 
 ## 2. Connect a sheet (at runtime, per user)
 
@@ -81,5 +80,5 @@ Requirements: JDK 17, Android SDK 35, a device with Google Play services (minSdk
 
 ## Notes
 
-- The app only talks to `sheets.googleapis.com` and `www.googleapis.com/drive/v3` and has no backend of its own; connected sheets and the last-selected one are stored on-device only.
-- If two phones save at exactly the same moment, they could pick the same free row. The app re-reads the sheet right before it writes, so this window is very small.
+- The app only talks to `sheets.googleapis.com` and has no backend of its own; connected sheets and the last-selected one are stored on-device only.
+- If two phones save at exactly the same moment, they could pick the same free row. The app re-reads the sheet right before it writes, then reads the row back afterwards. If another expense took the row, it retries on the next free one (up to 3 attempts). This catches the usual collision but can't rule out every timing.

@@ -9,7 +9,7 @@ import java.net.URL
 class GoogleApiException(val code: Int, message: String) : Exception(message)
 
 /**
- * Shared REST plumbing for Google's JSON APIs (Sheets, Drive, ...). Each API client
+ * Shared REST plumbing for Google's JSON APIs (currently only Sheets). Each API client
  * wraps this in its own exception type so callers can keep catching what they already
  * catch (e.g. [SheetsApiException]).
  */
