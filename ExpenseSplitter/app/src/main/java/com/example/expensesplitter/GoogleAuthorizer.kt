@@ -15,7 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 
-class AuthException(message: String, cause: Throwable? = null) : Exception(message, cause)
+class AuthException(text: UiText, cause: Throwable? = null) : LocalizedException(text, cause)
 
 /**
  * Asks the user (once) for permission to read and edit their Google Sheets,
@@ -56,16 +56,16 @@ class GoogleAuthorizer(activity: ComponentActivity) {
                 ?: "resultCode=${result.resultCode}"
             Log.w(TAG, "Authorization not granted: $reason")
             deferred.completeExceptionally(
-                AuthException("Permission to access Google Sheets was not granted [$reason].")
+                AuthException(UiText.res(R.string.error_auth_not_granted, reason))
             )
             return@registerForActivityResult
         }
         try {
             val token = client.getAuthorizationResultFromIntent(result.data).accessToken
             if (token != null) deferred.complete(token)
-            else deferred.completeExceptionally(AuthException("Google returned no access token."))
+            else deferred.completeExceptionally(AuthException(UiText.res(R.string.error_no_token)))
         } catch (e: Exception) {
-            deferred.completeExceptionally(AuthException(e.message ?: "Authorization failed.", e))
+            deferred.completeExceptionally(AuthException(e.message?.let { UiText.Raw(it) } ?: UiText.res(R.string.error_auth_failed), e))
         }
     }
 
@@ -73,10 +73,10 @@ class GoogleAuthorizer(activity: ComponentActivity) {
     suspend fun accessToken(): String = mutex.withLock {
         val result = client.authorize(request).await()
         if (!result.hasResolution()) {
-            return@withLock result.accessToken ?: throw AuthException("Google returned no access token.")
+            return@withLock result.accessToken ?: throw AuthException(UiText.res(R.string.error_no_token))
         }
         val intentSender = result.pendingIntent?.intentSender
-            ?: throw AuthException("Cannot show the Google permission screen.")
+            ?: throw AuthException(UiText.res(R.string.error_cannot_show_consent))
         val deferred = CompletableDeferred<String>()
         pending = deferred
         launcher.launch(IntentSenderRequest.Builder(intentSender).build())
@@ -85,7 +85,7 @@ class GoogleAuthorizer(activity: ComponentActivity) {
 
     /** Called when the activity goes away so a waiting request doesn't hang forever. */
     fun dispose() {
-        pending?.completeExceptionally(AuthException("Authorization was interrupted. Please retry."))
+        pending?.completeExceptionally(AuthException(UiText.res(R.string.error_auth_interrupted)))
         pending = null
     }
 

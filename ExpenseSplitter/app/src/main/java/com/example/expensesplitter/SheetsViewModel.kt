@@ -22,10 +22,11 @@ class SheetsViewModel : ViewModel() {
     var authorizer: GoogleAuthorizer? = null
 
     private fun sheets(id: String) = SheetsClient(id) {
-        authorizer?.accessToken() ?: throw AuthException("The app is not ready yet. Please retry.")
+        authorizer?.accessToken() ?: throw AuthException(UiText.res(R.string.error_app_not_ready))
     }
 
     private var registry: SheetRegistry? = null
+    private var appContext: Context? = null
 
     var entries by mutableStateOf(listOf<SheetEntry>())
         private set
@@ -33,12 +34,13 @@ class SheetsViewModel : ViewModel() {
         private set
 
     var urlInput by mutableStateOf("")
-    var addError by mutableStateOf<String?>(null)
+    var addError by mutableStateOf<UiText?>(null)
         private set
 
     /** Must be called once, with the application context, before anything else. */
     fun init(context: Context) {
         if (registry != null) return
+        appContext = context.applicationContext
         val r = SheetRegistry(context)
         registry = r
         entries = r.loadEntries()
@@ -52,7 +54,7 @@ class SheetsViewModel : ViewModel() {
     fun addSheet() {
         val id = extractSpreadsheetId(urlInput)
         if (id == null) {
-            addError = "Paste a Google Sheets link (or its spreadsheet ID)."
+            addError = UiText.res(R.string.error_invalid_link)
             return
         }
         addError = null
@@ -87,7 +89,9 @@ class SheetsViewModel : ViewModel() {
                         id = id,
                         title = knownTitle ?: id,
                         status = if (notShared) AccessStatus.NOT_SHARED else AccessStatus.ERROR,
-                        detail = e.message,
+                        // Stored as plain text, so translate it now (in the current language).
+                        detail = (e as? LocalizedException)?.let { le -> appContext?.let { le.text.resolve(it) } }
+                            ?: e.message,
                         lastCheckedMillis = System.currentTimeMillis(),
                         addedMillis = existing?.addedMillis ?: System.currentTimeMillis(),
                     )

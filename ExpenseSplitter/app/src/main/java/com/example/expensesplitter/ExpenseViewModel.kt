@@ -27,7 +27,7 @@ class ExpenseViewModel : ViewModel() {
         private set
     var setup by mutableStateOf<SheetSetup?>(null)
         private set
-    var errorMessage by mutableStateOf<String?>(null)
+    var errorMessage by mutableStateOf<UiText?>(null)
         private set
     var savedRow by mutableStateOf(0)
         private set
@@ -52,11 +52,11 @@ class ExpenseViewModel : ViewModel() {
         get() = amountText.trim().replace(',', '.').toBigDecimalOrNull()
             ?.takeIf { it > BigDecimal.ZERO && it.stripTrailingZeros().scale() <= fractionDigits }
 
-    val amountError: String?
+    val amountError: UiText?
         get() = when {
             amountText.isBlank() -> null
-            amount == null && fractionDigits == 0 -> "Enter a whole amount in $currency"
-            amount == null -> "Enter a valid amount (max $fractionDigits decimals)"
+            amount == null && fractionDigits == 0 -> UiText.res(R.string.error_whole_amount, currency)
+            amount == null -> UiText.res(R.string.error_amount_decimals, fractionDigits)
             else -> null
         }
 
@@ -88,7 +88,7 @@ class ExpenseViewModel : ViewModel() {
         spreadsheetId = id
         repository = ExpenseRepository(
             SheetsClient(id) {
-                authorizer?.accessToken() ?: throw AuthException("The app is not ready yet. Please retry.")
+                authorizer?.accessToken() ?: throw AuthException(UiText.res(R.string.error_app_not_ready))
             }
         )
         setup = null
@@ -165,13 +165,15 @@ class ExpenseViewModel : ViewModel() {
 
     private fun fail(e: Exception) {
         errorMessage = when (e) {
+            is LocalizedException -> e.text
             is SheetsApiException -> when (e.code) {
-                403 -> "Your Google account cannot edit this spreadsheet. (${e.message})"
-                404 -> "Spreadsheet or tab not found. (${e.message})"
-                else -> "Google Sheets error: ${e.message}"
+                403 -> UiText.res(R.string.error_cannot_edit, e.message.orEmpty())
+                404 -> UiText.res(R.string.error_not_found, e.message.orEmpty())
+                else -> UiText.res(R.string.error_sheets, e.message.orEmpty())
             }
-            is java.io.IOException -> "Network error: ${e.message ?: "check your connection"}"
-            else -> e.message ?: e.toString()
+            is java.io.IOException -> e.message?.let { UiText.res(R.string.error_network, it) }
+                ?: UiText.res(R.string.error_network_generic)
+            else -> UiText.Raw(e.message ?: e.toString())
         }
         step = Step.Error
     }

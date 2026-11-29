@@ -21,6 +21,11 @@ the top bar to pick a different one.
 2. **Split with**: a checkbox for each participant from `Setup!A2:A`. Placeholder names such as "Person E" are hidden.
 3. **Confirm**: a summary screen. When you confirm, the app writes the row and shows which row number it used.
 
+**Languages:** English, Spanish and Catalan. The app follows the phone's language. On
+Android 13+ each person can also pick the app's language on its own (*Settings → Apps →
+Expense Splitter → Language*). All texts are in `app/src/main/res/values*/strings.xml`.
+When adding a message, add it to all three files with the same key.
+
 ## How rows are written
 
 The tracker tab already contains formulas and unticked checkboxes down to row 102, so the app does not append below the data. Instead it:

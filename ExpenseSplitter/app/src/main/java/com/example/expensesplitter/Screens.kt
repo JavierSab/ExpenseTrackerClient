@@ -47,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -95,17 +96,17 @@ fun ExpenseApp(vm: ExpenseViewModel, sheetTitle: String = "", onChangeSheet: (()
                 title = {
                     Text(
                         when (vm.step) {
-                            Step.Amount -> "New expense"
-                            Step.Split -> "Split with"
-                            Step.Confirm -> "Confirm"
-                            Step.Done -> "Saved"
-                            else -> sheetTitle.ifBlank { "Expense Splitter" }
+                            Step.Amount -> stringResource(R.string.title_new_expense)
+                            Step.Split -> stringResource(R.string.title_split)
+                            Step.Confirm -> stringResource(R.string.title_confirm)
+                            Step.Done -> stringResource(R.string.title_saved)
+                            else -> sheetTitle.ifBlank { stringResource(R.string.app_name) }
                         }
                     )
                 },
                 actions = {
                     if (onChangeSheet != null) {
-                        TextButton(onClick = onChangeSheet) { Text("Switch sheet") }
+                        TextButton(onClick = onChangeSheet) { Text(stringResource(R.string.action_switch_sheet)) }
                     }
                 }
             )
@@ -118,8 +119,8 @@ fun ExpenseApp(vm: ExpenseViewModel, sheetTitle: String = "", onChangeSheet: (()
                 .imePadding()
         ) {
             when (vm.step) {
-                Step.Loading -> Busy("Connecting to Google Sheets…")
-                Step.Saving -> Busy("Saving expense…")
+                Step.Loading -> Busy(stringResource(R.string.busy_connecting))
+                Step.Saving -> Busy(stringResource(R.string.busy_saving))
                 Step.Amount -> AmountScreen(vm)
                 Step.Split -> SplitScreen(vm)
                 Step.Confirm -> ConfirmScreen(vm)
@@ -163,10 +164,10 @@ private fun AmountScreen(vm: ExpenseViewModel) {
         OutlinedTextField(
             value = vm.amountText,
             onValueChange = { v -> vm.amountText = v.filter { it.isDigit() || it == '.' || it == ',' } },
-            label = { Text("Amount (${vm.currency})") },
+            label = { Text(stringResource(R.string.label_amount, vm.currency)) },
             singleLine = true,
             isError = vm.amountError != null,
-            supportingText = vm.amountError?.let { { Text(it) } },
+            supportingText = vm.amountError?.let { { Text(it.asString()) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             textStyle = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.fillMaxWidth(),
@@ -174,14 +175,14 @@ private fun AmountScreen(vm: ExpenseViewModel) {
         OutlinedTextField(
             value = vm.description,
             onValueChange = { vm.description = it },
-            label = { Text("What was it? (optional)") },
+            label = { Text(stringResource(R.string.label_description)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             value = vm.category,
             onValueChange = { vm.category = it },
-            label = { Text("Category (optional)") },
+            label = { Text(stringResource(R.string.label_category)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -197,7 +198,7 @@ private fun AmountScreen(vm: ExpenseViewModel) {
             }
         }
 
-        Text("Paid by", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.paid_by), style = MaterialTheme.typography.titleMedium)
         setup.participants.forEach { person ->
             Row(
                 Modifier
@@ -220,7 +221,7 @@ private fun AmountScreen(vm: ExpenseViewModel) {
             onClick = vm::toSplit,
             enabled = vm.canGoToSplit,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Next") }
+        ) { Text(stringResource(R.string.action_next)) }
     }
 }
 
@@ -233,12 +234,12 @@ private fun SplitScreen(vm: ExpenseViewModel) {
     ScreenColumn {
         Text(vm.format(amount), style = MaterialTheme.typography.headlineMedium)
         Text(
-            vm.perPerson?.let { "${vm.format(it)} per person" } ?: "Pick at least one person",
+            vm.perPerson?.let { stringResource(R.string.per_person_value, vm.format(it)) } ?: stringResource(R.string.pick_at_least_one),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { vm.selectAll(true) }) { Text("Everyone") }
-            TextButton(onClick = { vm.selectAll(false) }) { Text("No one") }
+            TextButton(onClick = { vm.selectAll(true) }) { Text(stringResource(R.string.everyone)) }
+            TextButton(onClick = { vm.selectAll(false) }) { Text(stringResource(R.string.no_one)) }
         }
         setup.participants.forEach { person ->
             Row(
@@ -258,12 +259,12 @@ private fun SplitScreen(vm: ExpenseViewModel) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = vm::back, modifier = Modifier.weight(1f)) { Text("Back") }
+            OutlinedButton(onClick = vm::back, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_back)) }
             Button(
                 onClick = vm::toConfirm,
                 enabled = vm.canGoToConfirm,
                 modifier = Modifier.weight(1f),
-            ) { Text("Next") }
+            ) { Text(stringResource(R.string.action_next)) }
         }
     }
 }
@@ -278,24 +279,24 @@ private fun ConfirmScreen(vm: ExpenseViewModel) {
     ScreenColumn {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SummaryRow("Amount", vm.format(amount))
-                SummaryRow("Paid by", vm.payer.orEmpty())
-                SummaryRow("Split between", sharedWith.joinToString(", "))
-                vm.perPerson?.let { SummaryRow("Per person", vm.format(it)) }
-                if (vm.description.isNotBlank()) SummaryRow("Description", vm.description.trim())
-                if (vm.category.isNotBlank()) SummaryRow("Category", vm.category.trim())
-                SummaryRow("Date", LocalDate.now().toString())
+                SummaryRow(stringResource(R.string.summary_amount), vm.format(amount))
+                SummaryRow(stringResource(R.string.paid_by), vm.payer.orEmpty())
+                SummaryRow(stringResource(R.string.summary_split_between), sharedWith.joinToString(", "))
+                vm.perPerson?.let { SummaryRow(stringResource(R.string.summary_per_person), vm.format(it)) }
+                if (vm.description.isNotBlank()) SummaryRow(stringResource(R.string.summary_description), vm.description.trim())
+                if (vm.category.isNotBlank()) SummaryRow(stringResource(R.string.summary_category), vm.category.trim())
+                SummaryRow(stringResource(R.string.summary_date), LocalDate.now().toString())
                 HorizontalDivider()
                 Text(
-                    "Will be added to “${setup.layout.tab}”.",
+                    stringResource(R.string.will_be_added_to, setup.layout.tab),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = vm::back, modifier = Modifier.weight(1f)) { Text("Back") }
-            Button(onClick = vm::confirm, modifier = Modifier.weight(1f)) { Text("Confirm") }
+            OutlinedButton(onClick = vm::back, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_back)) }
+            Button(onClick = vm::confirm, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.title_confirm)) }
         }
     }
 }
@@ -320,14 +321,14 @@ private fun DoneScreen(vm: ExpenseViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("✓", fontSize = 72.sp, color = MaterialTheme.colorScheme.primary)
-        Text("Expense saved", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.expense_saved), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Written to row ${vm.savedRow} of “${vm.setup?.layout?.tab.orEmpty()}”.",
+            stringResource(R.string.written_to_row, vm.savedRow, vm.setup?.layout?.tab.orEmpty()),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))
-        Button(onClick = vm::newExpense) { Text("Add another expense") }
+        Button(onClick = vm::newExpense) { Text(stringResource(R.string.add_another)) }
     }
 }
 
@@ -340,11 +341,11 @@ private fun ErrorScreen(vm: ExpenseViewModel) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Something went wrong", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.something_went_wrong), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
-        Text(vm.errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
+        Text(vm.errorMessage?.asString().orEmpty(), color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(24.dp))
-        Button(onClick = vm::retry) { Text("Retry") }
+        Button(onClick = vm::retry) { Text(stringResource(R.string.action_retry)) }
     }
 }
 
@@ -358,31 +359,30 @@ private fun ErrorScreen(vm: ExpenseViewModel) {
 @Composable
 fun SheetPickerScreen(vm: SheetsViewModel) {
     Scaffold(
-        topBar = { CenterAlignedTopAppBar(title = { Text("Connect a Google Sheet") }) }
+        topBar = { CenterAlignedTopAppBar(title = { Text(stringResource(R.string.connect_sheet_title)) }) }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).imePadding()) {
             ScreenColumn {
                 Text(
-                    "Paste the link to a Google Sheet you want to send expenses to. " +
-                        "The sheet's owner must share it with your Google account as an Editor.",
+                    stringResource(R.string.connect_sheet_help),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
                     value = vm.urlInput,
                     onValueChange = { vm.urlInput = it },
-                    label = { Text("Google Sheets link or ID") },
+                    label = { Text(stringResource(R.string.label_sheet_link)) },
                     singleLine = true,
                     isError = vm.addError != null,
-                    supportingText = vm.addError?.let { { Text(it) } },
+                    supportingText = vm.addError?.let { { Text(it.asString()) } },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Button(onClick = vm::addSheet, modifier = Modifier.fillMaxWidth()) {
-                    Text("Add sheet")
+                    Text(stringResource(R.string.action_add_sheet))
                 }
 
                 if (vm.entries.isNotEmpty()) {
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                    Text("Your sheets", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.your_sheets), style = MaterialTheme.typography.titleMedium)
                     vm.entries.forEach { entry -> SheetRow(entry, vm) }
                 }
             }
@@ -399,12 +399,12 @@ private fun SheetRow(entry: SheetEntry, vm: SheetsViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (entry.status) {
                     AccessStatus.GRANTED ->
-                        Button(onClick = { vm.select(entry.id) }) { Text("Use this sheet") }
+                        Button(onClick = { vm.select(entry.id) }) { Text(stringResource(R.string.action_use_sheet)) }
                     AccessStatus.CHECKING -> {}
                     else ->
-                        OutlinedButton(onClick = { vm.refresh(entry.id) }) { Text("Recheck access") }
+                        OutlinedButton(onClick = { vm.refresh(entry.id) }) { Text(stringResource(R.string.action_recheck)) }
                 }
-                TextButton(onClick = { vm.forget(entry.id) }) { Text("Remove") }
+                TextButton(onClick = { vm.forget(entry.id) }) { Text(stringResource(R.string.action_remove)) }
             }
         }
     }
@@ -413,11 +413,11 @@ private fun SheetRow(entry: SheetEntry, vm: SheetsViewModel) {
 @Composable
 private fun StatusLine(entry: SheetEntry) {
     val (label, color) = when (entry.status) {
-        AccessStatus.CHECKING -> "Checking access…" to MaterialTheme.colorScheme.onSurfaceVariant
-        AccessStatus.GRANTED -> "✓ Edit access granted" to MaterialTheme.colorScheme.primary
-        AccessStatus.VIEW_ONLY -> "View only — ask the owner for Editor access" to MaterialTheme.colorScheme.tertiary
-        AccessStatus.NOT_SHARED -> "Not shared with this account yet" to MaterialTheme.colorScheme.error
-        AccessStatus.ERROR -> "Couldn't check access${entry.detail?.let { ": $it" } ?: ""}" to MaterialTheme.colorScheme.error
+        AccessStatus.CHECKING -> stringResource(R.string.status_checking) to MaterialTheme.colorScheme.onSurfaceVariant
+        AccessStatus.GRANTED -> stringResource(R.string.status_granted) to MaterialTheme.colorScheme.primary
+        AccessStatus.VIEW_ONLY -> stringResource(R.string.status_view_only) to MaterialTheme.colorScheme.tertiary
+        AccessStatus.NOT_SHARED -> stringResource(R.string.status_not_shared) to MaterialTheme.colorScheme.error
+        AccessStatus.ERROR -> (entry.detail?.let { stringResource(R.string.status_error_detail, it) } ?: stringResource(R.string.status_error)) to MaterialTheme.colorScheme.error
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (entry.status == AccessStatus.CHECKING) {
@@ -428,7 +428,7 @@ private fun StatusLine(entry: SheetEntry) {
     }
     if (entry.lastCheckedMillis > 0) {
         Text(
-            "Last checked ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(entry.lastCheckedMillis))}",
+            stringResource(R.string.last_checked, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(entry.lastCheckedMillis))),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

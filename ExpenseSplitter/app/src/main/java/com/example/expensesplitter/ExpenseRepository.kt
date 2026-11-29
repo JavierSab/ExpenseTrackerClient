@@ -31,7 +31,7 @@ data class Expense(
     val date: LocalDate,
 )
 
-class SheetFormatException(message: String) : Exception(message)
+class SheetFormatException(text: UiText) : LocalizedException(text)
 
 class ExpenseRepository(private val api: SheetsClient) {
 
@@ -53,7 +53,7 @@ class ExpenseRepository(private val api: SheetsClient) {
             .distinct()
         if (participants.isEmpty()) {
             throw SheetFormatException(
-                "No participants found in ${BuildConfig.SETUP_TAB}!${BuildConfig.PARTICIPANTS_RANGE}."
+                UiText.res(R.string.error_no_participants, "${BuildConfig.SETUP_TAB}!${BuildConfig.PARTICIPANTS_RANGE}")
             )
         }
 
@@ -62,7 +62,7 @@ class ExpenseRepository(private val api: SheetsClient) {
         }.uppercase()
         if (currency.isEmpty()) {
             throw SheetFormatException(
-                "No currency code in ${BuildConfig.SETUP_TAB}!${BuildConfig.CURRENCY_CELL}."
+                UiText.res(R.string.error_no_currency, "${BuildConfig.SETUP_TAB}!${BuildConfig.CURRENCY_CELL}")
             )
         }
 
@@ -100,9 +100,7 @@ class ExpenseRepository(private val api: SheetsClient) {
                 .first().firstOrNull().orEmpty()
             if (holds(written, layout, expense)) return row
         }
-        throw IllegalStateException(
-            "Others were saving to this sheet at the same time and the free row kept changing. Please retry."
-        )
+        throw LocalizedException(UiText.res(R.string.error_save_conflict))
     }
 
     private fun cellsFor(layout: TrackerLayout, row: Int, expense: Expense): List<Pair<String, Any>> {
@@ -149,7 +147,7 @@ class ExpenseRepository(private val api: SheetsClient) {
             row.any { it.trim().equals(AppConfig.HEADER_PAID_BY, ignoreCase = true) }
         }
         if (headerIndex < 0) {
-            throw SheetFormatException("No \"${AppConfig.HEADER_PAID_BY}\" header found in \"$tab\".")
+            throw SheetFormatException(UiText.res(R.string.error_no_header, AppConfig.HEADER_PAID_BY, tab))
         }
         val header = grid[headerIndex].map { it.trim() }
         fun find(names: List<String>): Int? =
@@ -157,13 +155,13 @@ class ExpenseRepository(private val api: SheetsClient) {
                 .takeIf { it >= 0 }
 
         val amount = header.indexOfFirst { AppConfig.HEADER_AMOUNT.matches(it) }
-        if (amount < 0) throw SheetFormatException("No \"Amount\" column found in \"$tab\".")
+        if (amount < 0) throw SheetFormatException(UiText.res(R.string.error_no_amount_column, tab))
         val paidBy = find(listOf(AppConfig.HEADER_PAID_BY))!!
 
         val persons = participants.associateWith { header.indexOf(it) }
         val missing = persons.filterValues { it < 0 }.keys
         if (missing.isNotEmpty()) {
-            throw SheetFormatException("No checkbox column in \"$tab\" for: ${missing.joinToString()}")
+            throw SheetFormatException(UiText.res(R.string.error_no_checkbox_columns, tab, missing.joinToString()))
         }
 
         return TrackerLayout(
