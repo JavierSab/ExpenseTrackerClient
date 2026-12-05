@@ -38,8 +38,10 @@ The date is written as an ISO date (`2026-11-29`), so the column's own date form
 
 ### Settlements
 
-The **Settle up** button at the top of the expense screen opens a second flow to record a
-payment between two people (payor → payee, amount in the sheet's currency). It is written
+Tabs at the top of the screen switch between three flows: **Expense** (the default),
+**Settle up** and **Recent**.
+
+**Settle up** records a payment between two people (payor → payee, amount in the sheet's currency). It is written
 into the *Settlement Tracker* block of the same tab:
 
 - the block starts at `expense.settlementStartCell` (default `R3`, its first data row);
@@ -49,6 +51,13 @@ into the *Settlement Tracker* block of the same tab:
   Without those headers, Payor/Payee/Amount are the start column and the next two;
 - the first row whose settlement cells are all empty is used, with the same
   read-back check as expenses.
+
+### Recent
+
+**Recent** is view-only. It re-reads the tab and lists the last 10 expenses and the last
+10 settlements (the lowest filled rows, newest first) exactly as the sheet displays them,
+so people can check that what they saved landed correctly. Rows saved from the phone
+in the current session are marked *Just added*. After a save, **Check in sheet** opens it.
 
 ## 1. Google Cloud setup (one time)
 

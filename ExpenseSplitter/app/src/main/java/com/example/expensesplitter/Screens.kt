@@ -34,6 +34,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -90,11 +92,11 @@ fun AppRoot(sheetsVm: SheetsViewModel, expenseVm: ExpenseViewModel) {
 fun ExpenseApp(vm: ExpenseViewModel, sheetTitle: String = "", onChangeSheet: (() -> Unit)? = null) {
     BackHandler(
         enabled = vm.step == Step.Split || vm.step == Step.Confirm ||
-            vm.step == Step.SettleInput || vm.step == Step.SettleConfirm
+            vm.step == Step.SettleInput || vm.step == Step.SettleConfirm || vm.step == Step.Recent
     ) { vm.back() }
 
     Scaffold(
-        topBar = {
+        topBar = { Column {
             CenterAlignedTopAppBar(
                 title = {
                     Text(
@@ -105,19 +107,10 @@ fun ExpenseApp(vm: ExpenseViewModel, sheetTitle: String = "", onChangeSheet: (()
                             Step.Done, Step.SettleDone -> stringResource(R.string.title_saved)
                             Step.SettleInput -> stringResource(R.string.title_settlement)
                             Step.SettleConfirm -> stringResource(R.string.title_confirm)
+                            Step.Recent -> stringResource(R.string.title_recent)
                             else -> sheetTitle.ifBlank { stringResource(R.string.app_name) }
                         }
                     )
-                },
-                navigationIcon = {
-                    // Switches between the main expense flow and the settlement flow.
-                    if (vm.canSwitchFlow) {
-                        if (vm.step.isSettlement) {
-                            TextButton(onClick = vm::openExpense) { Text(stringResource(R.string.action_open_expense)) }
-                        } else {
-                            TextButton(onClick = vm::openSettlement) { Text(stringResource(R.string.action_open_settlement)) }
-                        }
-                    }
                 },
                 actions = {
                     if (onChangeSheet != null) {
@@ -125,7 +118,30 @@ fun ExpenseApp(vm: ExpenseViewModel, sheetTitle: String = "", onChangeSheet: (()
                     }
                 }
             )
-        }
+            // Tabs for the three flows; the expense flow is the default one.
+            val current = vm.flow
+            if (vm.canSwitchFlow && current != null) {
+                PrimaryTabRow(selectedTabIndex = current.ordinal) {
+                    Flow.entries.forEach { f ->
+                        Tab(
+                            selected = f == current,
+                            onClick = { vm.open(f) },
+                            text = {
+                                Text(
+                                    stringResource(
+                                        when (f) {
+                                            Flow.Expense -> R.string.tab_expense
+                                            Flow.Settlement -> R.string.tab_settlement
+                                            Flow.Recent -> R.string.tab_recent
+                                        }
+                                    )
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        } }
     ) { padding ->
         Box(
             Modifier
@@ -145,6 +161,7 @@ fun ExpenseApp(vm: ExpenseViewModel, sheetTitle: String = "", onChangeSheet: (()
                 Step.SettleInput -> SettlementScreen(vm)
                 Step.SettleConfirm -> SettlementConfirmScreen(vm)
                 Step.SettleDone -> SettlementDoneScreen(vm)
+                Step.Recent -> RecentScreen(vm)
                 Step.Error -> ErrorScreen(vm)
             }
         }
@@ -410,7 +427,96 @@ private fun SettlementDoneScreen(vm: ExpenseViewModel) {
         )
         Spacer(Modifier.height(24.dp))
         Button(onClick = vm::newSettlement) { Text(stringResource(R.string.add_another_settlement)) }
-        TextButton(onClick = vm::openExpense) { Text(stringResource(R.string.back_to_expenses)) }
+        TextButton(onClick = { vm.open(Flow.Recent) }) { Text(stringResource(R.string.action_check_in_sheet)) }
+        TextButton(onClick = { vm.open(Flow.Expense) }) { Text(stringResource(R.string.back_to_expenses)) }
+    }
+}
+
+// ---------------------------------------------------------------- Recent (view-only)
+
+@Composable
+private fun RecentScreen(vm: ExpenseViewModel) {
+    val data = vm.recent
+    if (data == null && vm.recentLoading) {
+        Busy(stringResource(R.string.busy_loading_recent))
+        return
+    }
+    ScreenColumn {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.recent_help, vm.setup?.layout?.tab.orEmpty()),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (vm.recentLoading) {
+                CircularProgressIndicator(Modifier.height(20.dp).width(20.dp), strokeWidth = 2.dp)
+            } else {
+                TextButton(onClick = vm::refreshRecent) { Text(stringResource(R.string.action_refresh)) }
+            }
+        }
+        vm.recentError?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
+        if (data == null) return@ScreenColumn
+
+        Text(stringResource(R.string.recent_expenses), style = MaterialTheme.typography.titleMedium)
+        if (data.expenses.isEmpty()) EmptyNote(stringResource(R.string.recent_no_expenses))
+        data.expenses.forEach { e ->
+            RecentCard(
+                headline = e.amount,
+                subtitle = listOf(e.description, e.category).filter { it.isNotBlank() }.joinToString(" · "),
+                lines = listOfNotNull(
+                    stringResource(R.string.recent_paid_by, e.payer, e.date),
+                    e.sharedWith.takeIf { it.isNotEmpty() }
+                        ?.let { stringResource(R.string.recent_split_between, it.joinToString(", ")) },
+                ),
+                row = e.row,
+                justAdded = e.row == vm.lastExpenseRow,
+            )
+        }
+
+        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        Text(stringResource(R.string.recent_settlements), style = MaterialTheme.typography.titleMedium)
+        if (data.settlements.isEmpty()) EmptyNote(stringResource(R.string.recent_no_settlements))
+        data.settlements.forEach { st ->
+            RecentCard(
+                headline = st.amount,
+                subtitle = "${st.payor} → ${st.payee}",
+                lines = listOfNotNull(st.date.takeIf { it.isNotBlank() }),
+                row = st.row,
+                justAdded = st.row == vm.lastSettlementRow,
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyNote(text: String) {
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun RecentCard(headline: String, subtitle: String, lines: List<String>, row: Int, justAdded: Boolean) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(headline, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (justAdded) {
+                    Text(
+                        stringResource(R.string.recent_just_added),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            if (subtitle.isNotBlank()) Text(subtitle, fontWeight = FontWeight.Medium)
+            lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            Text(
+                stringResource(R.string.recent_row, row),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -434,6 +540,7 @@ private fun DoneScreen(vm: ExpenseViewModel) {
         )
         Spacer(Modifier.height(24.dp))
         Button(onClick = vm::newExpense) { Text(stringResource(R.string.add_another)) }
+        TextButton(onClick = { vm.open(Flow.Recent) }) { Text(stringResource(R.string.action_check_in_sheet)) }
     }
 }
 

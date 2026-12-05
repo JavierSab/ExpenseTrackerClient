@@ -19,11 +19,16 @@ enum class Step {
     Amount, Split, Confirm, Done,
     // Settlement flow
     SettleInput, SettleConfirm, SettleDone,
-    // Shared by both flows
+    // View-only list of the latest rows in the sheet
+    Recent,
+    // Shared by the flows that save
     Saving, Error;
 
     val isSettlement get() = this == SettleInput || this == SettleConfirm || this == SettleDone
 }
+
+/** The three flows reachable from the tabs at the top of the screen. */
+enum class Flow { Expense, Settlement, Recent }
 
 class ExpenseViewModel : ViewModel() {
 
@@ -59,7 +64,20 @@ class ExpenseViewModel : ViewModel() {
     var savingFrom by mutableStateOf(Step.Confirm)
         private set
 
+    var recent by mutableStateOf<RecentEntries?>(null)
+        private set
+    var recentLoading by mutableStateOf(false)
+        private set
+    var recentError by mutableStateOf<UiText?>(null)
+        private set
+    /** Rows saved from this device in this session (0 = none), highlighted in Recent. */
+    var lastExpenseRow by mutableStateOf(0)
+        private set
+    var lastSettlementRow by mutableStateOf(0)
+        private set
+
     private var job: Job? = null
+    private var recentJob: Job? = null
 
     val currency: String get() = setup?.currency.orEmpty()
 
@@ -122,6 +140,11 @@ class ExpenseViewModel : ViewModel() {
         settleAmountText = ""
         settlePayor = null // names belong to the previous sheet
         settlePayee = null
+        recentJob?.cancel()
+        recent = null
+        recentError = null
+        lastExpenseRow = 0
+        lastSettlementRow = 0
         load()
     }
 
@@ -160,7 +183,7 @@ class ExpenseViewModel : ViewModel() {
             Step.Split -> Step.Amount
             Step.Confirm -> Step.Split
             Step.SettleConfirm -> Step.SettleInput
-            Step.SettleInput -> Step.Amount
+            Step.SettleInput, Step.Recent -> Step.Amount
             else -> step
         }
     }
@@ -168,19 +191,49 @@ class ExpenseViewModel : ViewModel() {
     /** Whether the top-bar button that switches between the two flows can be used now. */
     val canSwitchFlow get() = setup != null && step != Step.Loading && step != Step.Saving
 
-    /** Opens the settlement flow. What was typed in the expense flow is kept. */
-    fun openSettlement() {
-        if (!canSwitchFlow) return
+    /** The flow whose tab is highlighted, or null while loading/saving/failed. */
+    val flow: Flow?
+        get() = when {
+            step == Step.Recent -> Flow.Recent
+            step.isSettlement -> Flow.Settlement
+            step == Step.Amount || step == Step.Split || step == Step.Confirm || step == Step.Done -> Flow.Expense
+            else -> null
+        }
+
+    /**
+     * Switches to [target]'s first screen. What was typed in the other flows is kept,
+     * except after a save, which starts that flow afresh next time.
+     */
+    fun open(target: Flow) {
+        if (!canSwitchFlow || target == flow) return
         if (step == Step.Done) newExpense()
-        if (step == Step.SettleDone || !step.isSettlement) step = Step.SettleInput
-        if (step == Step.SettleInput && settlePayor == null) settlePayor = payer
+        if (step == Step.SettleDone) newSettlement()
+        step = when (target) {
+            Flow.Expense -> Step.Amount
+            Flow.Settlement -> Step.SettleInput.also { if (settlePayor == null) settlePayor = payer }
+            Flow.Recent -> Step.Recent
+        }
+        if (target == Flow.Recent) refreshRecent()
     }
 
-    /** Back to the main (expense) flow. What was typed in the settlement flow is kept. */
-    fun openExpense() {
-        if (!canSwitchFlow) return
-        if (step == Step.SettleDone) newSettlement()
-        step = Step.Amount
+    /** Re-reads the latest expenses and settlements from the sheet. */
+    fun refreshRecent() {
+        val s = setup ?: return
+        val repo = repository ?: return
+        recentJob?.cancel()
+        recentLoading = true
+        recentError = null
+        recentJob = viewModelScope.launch {
+            try {
+                recent = repo.loadRecent(s)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                recentError = errorText(e)
+            } finally {
+                recentLoading = false
+            }
+        }
     }
 
     fun pickPayor(person: String) {
@@ -209,6 +262,7 @@ class ExpenseViewModel : ViewModel() {
         job = viewModelScope.launch {
             try {
                 savedRow = repo.saveSettlement(s, settlement)
+                lastSettlementRow = savedRow
                 step = Step.SettleDone
             } catch (e: Exception) {
                 fail(e)
@@ -239,6 +293,7 @@ class ExpenseViewModel : ViewModel() {
         job = viewModelScope.launch {
             try {
                 savedRow = repo.save(s, expense)
+                lastExpenseRow = savedRow
                 step = Step.Done
             } catch (e: Exception) {
                 fail(e)
@@ -255,7 +310,12 @@ class ExpenseViewModel : ViewModel() {
     }
 
     private fun fail(e: Exception) {
-        errorMessage = when (e) {
+        errorMessage = errorText(e)
+        step = Step.Error
+    }
+
+    private fun errorText(e: Exception): UiText =
+        when (e) {
             is LocalizedException -> e.text
             is SheetsApiException -> when (e.code) {
                 403 -> UiText.res(R.string.error_cannot_edit, e.message.orEmpty())
@@ -266,6 +326,4 @@ class ExpenseViewModel : ViewModel() {
                 ?: UiText.res(R.string.error_network_generic)
             else -> UiText.Raw(e.message ?: e.toString())
         }
-        step = Step.Error
-    }
 }

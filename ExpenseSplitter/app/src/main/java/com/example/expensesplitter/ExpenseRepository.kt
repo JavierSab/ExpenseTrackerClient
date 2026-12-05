@@ -54,6 +54,31 @@ data class Settlement(
     val date: LocalDate,
 )
 
+/** An expense row as the sheet currently displays it (view-only). */
+data class RecentExpense(
+    val row: Int,
+    val date: String,
+    val description: String,
+    val category: String,
+    val amount: String,
+    val payer: String,
+    val sharedWith: List<String>,
+)
+
+/** A Settlement Tracker row as the sheet currently displays it (view-only). */
+data class RecentSettlement(
+    val row: Int,
+    val date: String,
+    val payor: String,
+    val payee: String,
+    val amount: String,
+)
+
+data class RecentEntries(
+    val expenses: List<RecentExpense>,
+    val settlements: List<RecentSettlement>,
+)
+
 class SheetFormatException(text: UiText) : LocalizedException(text)
 
 class ExpenseRepository(private val api: SheetsClient) {
@@ -119,6 +144,53 @@ class ExpenseRepository(private val api: SheetsClient) {
             cells = { row -> cellsFor(layout, row, expense) },
             holds = { written -> holds(written, layout, expense) },
         )
+    }
+
+    /**
+     * Reads the tab fresh and returns the last [count] filled expense rows and settlement
+     * rows, bottom-most first, with values as the sheet displays them. "Last" means the
+     * lowest rows on the sheet, which is where new entries go.
+     */
+    suspend fun loadRecent(setup: SheetSetup, count: Int = AppConfig.RECENT_COUNT): RecentEntries {
+        val layout = setup.layout
+        val grid = api.batchGet(listOf(quoteTab(layout.tab))).first()
+        fun cell(row: List<String>, col: Int?) = col?.let { row.getOrNull(it)?.trim() }.orEmpty()
+
+        val expenseCols = listOfNotNull(layout.category, layout.description, layout.date, layout.amount, layout.paidBy)
+        val expenses = (layout.headerIndex + 1 until grid.size).reversed()
+            .filter { i -> expenseCols.any { grid[i].getOrNull(it)?.isNotBlank() == true } }
+            .take(count)
+            .map { i ->
+                val row = grid[i]
+                RecentExpense(
+                    row = i + 1,
+                    date = cell(row, layout.date),
+                    description = cell(row, layout.description),
+                    category = cell(row, layout.category),
+                    amount = cell(row, layout.amount),
+                    payer = cell(row, layout.paidBy),
+                    sharedWith = setup.participants.filter { p ->
+                        cell(row, layout.personColumns[p]).equals("TRUE", ignoreCase = true)
+                    },
+                )
+            }
+
+        val s = setup.settlement
+        val settlementCols = listOf(s.payor, s.payee, s.amount)
+        val settlements = (s.firstRow - 1 until grid.size).reversed()
+            .filter { i -> settlementCols.any { grid[i].getOrNull(it)?.isNotBlank() == true } }
+            .take(count)
+            .map { i ->
+                val row = grid[i]
+                RecentSettlement(
+                    row = i + 1,
+                    date = cell(row, s.date),
+                    payor = cell(row, s.payor),
+                    payee = cell(row, s.payee),
+                    amount = cell(row, s.amount),
+                )
+            }
+        return RecentEntries(expenses, settlements)
     }
 
     /**

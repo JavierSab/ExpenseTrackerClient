@@ -67,8 +67,6 @@
     <string name="error_no_amount_column">No se ha encontrado la columna «Amount» en «%1$s».</string>
     <string name="error_no_checkbox_columns">Falta la columna de casillas en «%1$s» para: %2$s</string>
     <string name="title_settlement">Registrar un pago</string>
-    <string name="action_open_settlement">Saldar</string>
-    <string name="action_open_expense">Gastos</string>
     <string name="busy_saving_settlement">Guardando el pago…</string>
     <string name="label_payor">Quién pagó</string>
     <string name="label_payee">Quién lo recibió</string>
@@ -79,4 +77,20 @@
     <string name="add_another_settlement">Registrar otro pago</string>
     <string name="back_to_expenses">Volver a los gastos</string>
     <string name="error_bad_settlement_start">Celda inicial de liquidaciones no válida «%1$s» (se esperaba algo como R3).</string>
+    <string name="tab_expense">Gasto</string>
+    <string name="tab_settlement">Saldar</string>
+    <string name="tab_recent">Recientes</string>
+    <string name="title_recent">Últimos registros</string>
+    <string name="busy_loading_recent">Cargando los últimos registros…</string>
+    <string name="recent_help">Últimas filas de «%1$s», tal como las muestra la hoja.</string>
+    <string name="action_refresh">Actualizar</string>
+    <string name="action_check_in_sheet">Ver en la hoja</string>
+    <string name="recent_expenses">Gastos</string>
+    <string name="recent_settlements">Pagos</string>
+    <string name="recent_no_expenses">Aún no hay gastos.</string>
+    <string name="recent_no_settlements">Aún no hay pagos.</string>
+    <string name="recent_paid_by">Pagado por %1$s · %2$s</string>
+    <string name="recent_split_between">Repartido entre: %1$s</string>
+    <string name="recent_just_added">Recién añadido</string>
+    <string name="recent_row">Fila %1$d</string>
 </resources>

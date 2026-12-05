@@ -24,4 +24,7 @@ object AppConfig {
     val HEADER_PAYEE = listOf("Payee", "To")
     /** How many columns right of the start column to search for settlement headers. */
     const val SETTLEMENT_HEADER_WIDTH = 6
+
+    /** How many of the latest expenses and settlements the "Recent" view shows. */
+    const val RECENT_COUNT = 10
 }

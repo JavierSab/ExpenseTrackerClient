@@ -67,8 +67,6 @@
     <string name="error_no_amount_column">No s\'ha trobat la columna «Amount» a «%1$s».</string>
     <string name="error_no_checkbox_columns">Falta la columna de caselles a «%1$s» per a: %2$s</string>
     <string name="title_settlement">Registra un pagament</string>
-    <string name="action_open_settlement">Liquida</string>
-    <string name="action_open_expense">Despeses</string>
     <string name="busy_saving_settlement">Desant el pagament…</string>
     <string name="label_payor">Qui ha pagat</string>
     <string name="label_payee">Qui ho ha rebut</string>
@@ -79,4 +77,20 @@
     <string name="add_another_settlement">Registra un altre pagament</string>
     <string name="back_to_expenses">Torna a les despeses</string>
     <string name="error_bad_settlement_start">Cel·la inicial de liquidacions no vàlida «%1$s» (s\'esperava una cosa com R3).</string>
+    <string name="tab_expense">Despesa</string>
+    <string name="tab_settlement">Liquida</string>
+    <string name="tab_recent">Recents</string>
+    <string name="title_recent">Últims registres</string>
+    <string name="busy_loading_recent">Carregant els últims registres…</string>
+    <string name="recent_help">Últimes files de «%1$s», tal com les mostra el full.</string>
+    <string name="action_refresh">Actualitza</string>
+    <string name="action_check_in_sheet">Comprova al full</string>
+    <string name="recent_expenses">Despeses</string>
+    <string name="recent_settlements">Pagaments</string>
+    <string name="recent_no_expenses">Encara no hi ha despeses.</string>
+    <string name="recent_no_settlements">Encara no hi ha pagaments.</string>
+    <string name="recent_paid_by">Pagat per %1$s · %2$s</string>
+    <string name="recent_split_between">Repartit entre: %1$s</string>
+    <string name="recent_just_added">Acabat d\'afegir</string>
+    <string name="recent_row">Fila %1$d</string>
 </resources>
