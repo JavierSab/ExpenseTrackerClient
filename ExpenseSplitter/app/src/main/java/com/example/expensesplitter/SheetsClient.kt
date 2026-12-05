@@ -107,6 +107,10 @@ fun columnLetter(index: Int): String {
     return sb.reverse().toString()
 }
 
+/** A1 column letters -> 0-based index (A -> 0, AA -> 26). */
+fun columnIndex(letters: String): Int =
+    letters.uppercase().fold(0) { acc, c -> acc * 26 + (c - 'A' + 1) } - 1
+
 /** Stops user text from being interpreted as a formula. */
 fun safeText(s: String): String {
     val t = s.trim()

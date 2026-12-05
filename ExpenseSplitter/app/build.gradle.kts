@@ -27,6 +27,7 @@ android {
         buildConfigField("String", "PARTICIPANTS_RANGE", cfg("expense.participantsRange", "A2:A").javaLiteral())
         buildConfigField("String", "CURRENCY_CELL", cfg("expense.currencyCell", "E2").javaLiteral())
         buildConfigField("String", "TRACKER_TAB", cfg("expense.trackerTab", "Travel Expense/Settlement Tracker").javaLiteral())
+        buildConfigField("String", "SETTLEMENT_START_CELL", cfg("expense.settlementStartCell", "R3").javaLiteral())
         buildConfigField("String", "CURRENCY_OVERRIDE", cfg("expense.currencyCode", "-").let { if (it == "-") "" else it }.javaLiteral())
         buildConfigField("String", "EXCLUDED_NAME_PATTERN", cfg("expense.excludedNamePattern", "(?i)^person\\s+[a-z0-9]{1,2}$").javaLiteral())
     }

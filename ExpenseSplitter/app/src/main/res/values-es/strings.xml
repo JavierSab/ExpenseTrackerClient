@@ -66,4 +66,17 @@
     <string name="error_no_header">No se ha encontrado la cabecera «%1$s» en «%2$s».</string>
     <string name="error_no_amount_column">No se ha encontrado la columna «Amount» en «%1$s».</string>
     <string name="error_no_checkbox_columns">Falta la columna de casillas en «%1$s» para: %2$s</string>
+    <string name="title_settlement">Registrar un pago</string>
+    <string name="action_open_settlement">Saldar</string>
+    <string name="action_open_expense">Gastos</string>
+    <string name="busy_saving_settlement">Guardando el pago…</string>
+    <string name="label_payor">Quién pagó</string>
+    <string name="label_payee">Quién lo recibió</string>
+    <string name="summary_payor">Pagador</string>
+    <string name="summary_payee">Receptor</string>
+    <string name="will_be_added_to_settlement">Se añadirá al Settlement Tracker de «%1$s».</string>
+    <string name="settlement_saved">Pago registrado</string>
+    <string name="add_another_settlement">Registrar otro pago</string>
+    <string name="back_to_expenses">Volver a los gastos</string>
+    <string name="error_bad_settlement_start">Celda inicial de liquidaciones no válida «%1$s» (se esperaba algo como R3).</string>
 </resources>

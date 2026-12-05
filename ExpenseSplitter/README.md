@@ -36,6 +36,20 @@ The tracker tab already contains formulas and unticked checkboxes down to row 10
 
 The date is written as an ISO date (`2026-11-29`), so the column's own date format controls how it is displayed.
 
+### Settlements
+
+The **Settle up** button at the top of the expense screen opens a second flow to record a
+payment between two people (payor → payee, amount in the sheet's currency). It is written
+into the *Settlement Tracker* block of the same tab:
+
+- the block starts at `expense.settlementStartCell` (default `R3`, its first data row);
+- its columns are found by the headers in the row just above (**Date**, **Payor**, **Payee**,
+  **Amount (…)**), searching from the start column rightwards. In the template that is
+  Date = R, Payor = S, Payee = T, Amount = U, and today's date goes in Date.
+  Without those headers, Payor/Payee/Amount are the start column and the next two;
+- the first row whose settlement cells are all empty is used, with the same
+  read-back check as expenses.
+
 ## 1. Google Cloud setup (one time)
 
 1. Create a project at https://console.cloud.google.com and **enable the Google Sheets API**.
@@ -75,6 +89,7 @@ at build time, since it's the same for everyone using this build of the app. Edi
 | `expense.participantsRange` | `A2:A` | Participant names, in the setup tab |
 | `expense.currencyCell` | `E2` | Currency code cell, in the setup tab |
 | `expense.trackerTab` | `Travel Expense/Settlement Tracker` | Tab that receives the rows |
+| `expense.settlementStartCell` | `R3` | First data cell of the Settlement Tracker block |
 | `expense.currencyCode` | *(blank = read from the sheet)* | Forces a currency, e.g. `EUR` |
 | `expense.excludedNamePattern` | `(?i)^person\s+[a-z0-9]{1,2}$` | Participant names to ignore |
 | `expense.applicationId` | `com.example.expensesplitter` | Must match the OAuth client |

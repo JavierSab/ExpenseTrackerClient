@@ -13,7 +13,17 @@ import java.text.NumberFormat
 import java.time.LocalDate
 import java.util.Currency
 
-enum class Step { Loading, Amount, Split, Confirm, Saving, Done, Error }
+enum class Step {
+    Loading,
+    // Expense flow (the main one)
+    Amount, Split, Confirm, Done,
+    // Settlement flow
+    SettleInput, SettleConfirm, SettleDone,
+    // Shared by both flows
+    Saving, Error;
+
+    val isSettlement get() = this == SettleInput || this == SettleConfirm || this == SettleDone
+}
 
 class ExpenseViewModel : ViewModel() {
 
@@ -39,6 +49,16 @@ class ExpenseViewModel : ViewModel() {
     var selected by mutableStateOf(setOf<String>())
         private set
 
+    var settleAmountText by mutableStateOf("")
+    var settlePayor by mutableStateOf<String?>(null)
+        private set
+    var settlePayee by mutableStateOf<String?>(null)
+        private set
+
+    /** The step a failed save returns to on retry (also tells which flow is saving). */
+    var savingFrom by mutableStateOf(Step.Confirm)
+        private set
+
     private var job: Job? = null
 
     val currency: String get() = setup?.currency.orEmpty()
@@ -47,18 +67,23 @@ class ExpenseViewModel : ViewModel() {
         get() = runCatching { Currency.getInstance(currency).defaultFractionDigits }
             .getOrDefault(2).let { if (it < 0) 2 else it }
 
-    /** The typed amount, or null if it is not a valid positive amount for the currency. */
-    val amount: BigDecimal?
-        get() = amountText.trim().replace(',', '.').toBigDecimalOrNull()
+    /** [text] as a valid positive amount for the currency, or null. */
+    private fun parseAmount(text: String): BigDecimal? =
+        text.trim().replace(',', '.').toBigDecimalOrNull()
             ?.takeIf { it > BigDecimal.ZERO && it.stripTrailingZeros().scale() <= fractionDigits }
 
-    val amountError: UiText?
-        get() = when {
-            amountText.isBlank() -> null
-            amount == null && fractionDigits == 0 -> UiText.res(R.string.error_whole_amount, currency)
-            amount == null -> UiText.res(R.string.error_amount_decimals, fractionDigits)
-            else -> null
-        }
+    private fun amountErrorFor(text: String): UiText? = when {
+        text.isBlank() || parseAmount(text) != null -> null
+        fractionDigits == 0 -> UiText.res(R.string.error_whole_amount, currency)
+        else -> UiText.res(R.string.error_amount_decimals, fractionDigits)
+    }
+
+    /** The typed amount, or null if it is not a valid positive amount for the currency. */
+    val amount: BigDecimal? get() = parseAmount(amountText)
+    val amountError: UiText? get() = amountErrorFor(amountText)
+
+    val settleAmount: BigDecimal? get() = parseAmount(settleAmountText)
+    val settleAmountError: UiText? get() = amountErrorFor(settleAmountText)
 
     val perPerson: BigDecimal?
         get() {
@@ -69,6 +94,8 @@ class ExpenseViewModel : ViewModel() {
 
     val canGoToSplit get() = amount != null && payer != null
     val canGoToConfirm get() = selected.isNotEmpty()
+    val canGoToSettleConfirm get() =
+        settleAmount != null && settlePayor != null && settlePayee != null && settlePayor != settlePayee
 
     fun format(value: BigDecimal): String = runCatching {
         NumberFormat.getCurrencyInstance().apply {
@@ -92,11 +119,14 @@ class ExpenseViewModel : ViewModel() {
             }
         )
         setup = null
+        settleAmountText = ""
+        settlePayor = null // names belong to the previous sheet
+        settlePayee = null
         load()
     }
 
     fun retry() {
-        if (setup == null) load() else step = Step.Confirm
+        if (setup == null) load() else step = savingFrom
     }
 
     private fun load() {
@@ -129,8 +159,68 @@ class ExpenseViewModel : ViewModel() {
         step = when (step) {
             Step.Split -> Step.Amount
             Step.Confirm -> Step.Split
+            Step.SettleConfirm -> Step.SettleInput
+            Step.SettleInput -> Step.Amount
             else -> step
         }
+    }
+
+    /** Whether the top-bar button that switches between the two flows can be used now. */
+    val canSwitchFlow get() = setup != null && step != Step.Loading && step != Step.Saving
+
+    /** Opens the settlement flow. What was typed in the expense flow is kept. */
+    fun openSettlement() {
+        if (!canSwitchFlow) return
+        if (step == Step.Done) newExpense()
+        if (step == Step.SettleDone || !step.isSettlement) step = Step.SettleInput
+        if (step == Step.SettleInput && settlePayor == null) settlePayor = payer
+    }
+
+    /** Back to the main (expense) flow. What was typed in the settlement flow is kept. */
+    fun openExpense() {
+        if (!canSwitchFlow) return
+        if (step == Step.SettleDone) newSettlement()
+        step = Step.Amount
+    }
+
+    fun pickPayor(person: String) {
+        settlePayor = person
+        if (settlePayee == person) settlePayee = null
+    }
+
+    fun pickPayee(person: String) {
+        settlePayee = person
+        if (settlePayor == person) settlePayor = null
+    }
+
+    fun toSettleConfirm() { if (canGoToSettleConfirm) step = Step.SettleConfirm }
+
+    fun confirmSettlement() {
+        val s = setup ?: return
+        val repo = repository ?: return
+        val settlement = Settlement(
+            amount = settleAmount ?: return,
+            payor = settlePayor ?: return,
+            payee = settlePayee ?: return,
+            date = LocalDate.now(),
+        )
+        savingFrom = Step.SettleConfirm
+        step = Step.Saving
+        job = viewModelScope.launch {
+            try {
+                savedRow = repo.saveSettlement(s, settlement)
+                step = Step.SettleDone
+            } catch (e: Exception) {
+                fail(e)
+            }
+        }
+    }
+
+    fun newSettlement() {
+        settleAmountText = ""
+        settlePayor = null
+        settlePayee = null
+        step = Step.SettleInput
     }
 
     fun confirm() {
@@ -144,6 +234,7 @@ class ExpenseViewModel : ViewModel() {
             sharedWith = selected,
             date = LocalDate.now(),
         )
+        savingFrom = Step.Confirm
         step = Step.Saving
         job = viewModelScope.launch {
             try {

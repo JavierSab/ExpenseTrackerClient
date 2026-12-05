@@ -66,4 +66,17 @@
     <string name="error_no_header">No “%1$s” header found in “%2$s”.</string>
     <string name="error_no_amount_column">No “Amount” column found in “%1$s”.</string>
     <string name="error_no_checkbox_columns">No checkbox column in “%1$s” for: %2$s</string>
+    <string name="title_settlement">Record a payment</string>
+    <string name="action_open_settlement">Settle up</string>
+    <string name="action_open_expense">Expenses</string>
+    <string name="busy_saving_settlement">Saving payment…</string>
+    <string name="label_payor">Who paid</string>
+    <string name="label_payee">Who received it</string>
+    <string name="summary_payor">Payor</string>
+    <string name="summary_payee">Payee</string>
+    <string name="will_be_added_to_settlement">Will be added to the Settlement Tracker in “%1$s”.</string>
+    <string name="settlement_saved">Payment recorded</string>
+    <string name="add_another_settlement">Record another payment</string>
+    <string name="back_to_expenses">Back to expenses</string>
+    <string name="error_bad_settlement_start">Invalid settlement start cell “%1$s” (expected something like R3).</string>
 </resources>

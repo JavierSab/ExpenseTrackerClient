@@ -88,7 +88,10 @@ fun AppRoot(sheetsVm: SheetsViewModel, expenseVm: ExpenseViewModel) {
 
 @Composable
 fun ExpenseApp(vm: ExpenseViewModel, sheetTitle: String = "", onChangeSheet: (() -> Unit)? = null) {
-    BackHandler(enabled = vm.step == Step.Split || vm.step == Step.Confirm) { vm.back() }
+    BackHandler(
+        enabled = vm.step == Step.Split || vm.step == Step.Confirm ||
+            vm.step == Step.SettleInput || vm.step == Step.SettleConfirm
+    ) { vm.back() }
 
     Scaffold(
         topBar = {
@@ -99,10 +102,22 @@ fun ExpenseApp(vm: ExpenseViewModel, sheetTitle: String = "", onChangeSheet: (()
                             Step.Amount -> stringResource(R.string.title_new_expense)
                             Step.Split -> stringResource(R.string.title_split)
                             Step.Confirm -> stringResource(R.string.title_confirm)
-                            Step.Done -> stringResource(R.string.title_saved)
+                            Step.Done, Step.SettleDone -> stringResource(R.string.title_saved)
+                            Step.SettleInput -> stringResource(R.string.title_settlement)
+                            Step.SettleConfirm -> stringResource(R.string.title_confirm)
                             else -> sheetTitle.ifBlank { stringResource(R.string.app_name) }
                         }
                     )
+                },
+                navigationIcon = {
+                    // Switches between the main expense flow and the settlement flow.
+                    if (vm.canSwitchFlow) {
+                        if (vm.step.isSettlement) {
+                            TextButton(onClick = vm::openExpense) { Text(stringResource(R.string.action_open_expense)) }
+                        } else {
+                            TextButton(onClick = vm::openSettlement) { Text(stringResource(R.string.action_open_settlement)) }
+                        }
+                    }
                 },
                 actions = {
                     if (onChangeSheet != null) {
@@ -120,11 +135,16 @@ fun ExpenseApp(vm: ExpenseViewModel, sheetTitle: String = "", onChangeSheet: (()
         ) {
             when (vm.step) {
                 Step.Loading -> Busy(stringResource(R.string.busy_connecting))
-                Step.Saving -> Busy(stringResource(R.string.busy_saving))
+                Step.Saving -> Busy(
+                    stringResource(if (vm.savingFrom.isSettlement) R.string.busy_saving_settlement else R.string.busy_saving)
+                )
                 Step.Amount -> AmountScreen(vm)
                 Step.Split -> SplitScreen(vm)
                 Step.Confirm -> ConfirmScreen(vm)
                 Step.Done -> DoneScreen(vm)
+                Step.SettleInput -> SettlementScreen(vm)
+                Step.SettleConfirm -> SettlementConfirmScreen(vm)
+                Step.SettleDone -> SettlementDoneScreen(vm)
                 Step.Error -> ErrorScreen(vm)
             }
         }
@@ -200,21 +220,7 @@ private fun AmountScreen(vm: ExpenseViewModel) {
 
         Text(stringResource(R.string.paid_by), style = MaterialTheme.typography.titleMedium)
         setup.participants.forEach { person ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .selectable(
-                        selected = vm.payer == person,
-                        onClick = { vm.payer = person },
-                        role = Role.RadioButton,
-                    )
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = vm.payer == person, onClick = null)
-                Spacer(Modifier.width(12.dp))
-                Text(person)
-            }
+            PersonRadio(person, selected = vm.payer == person, onClick = { vm.payer = person })
         }
 
         Button(
@@ -222,6 +228,21 @@ private fun AmountScreen(vm: ExpenseViewModel) {
             enabled = vm.canGoToSplit,
             modifier = Modifier.fillMaxWidth(),
         ) { Text(stringResource(R.string.action_next)) }
+    }
+}
+
+@Composable
+private fun PersonRadio(person: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(12.dp))
+        Text(person)
     }
 }
 
@@ -306,6 +327,90 @@ private fun SummaryRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth()) {
         Text(label, modifier = Modifier.weight(0.4f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, modifier = Modifier.weight(0.6f), fontWeight = FontWeight.Medium)
+    }
+}
+
+// ---------------------------------------------------------------- Settlement flow
+
+@Composable
+private fun SettlementScreen(vm: ExpenseViewModel) {
+    val setup = vm.setup ?: return
+    ScreenColumn {
+        OutlinedTextField(
+            value = vm.settleAmountText,
+            onValueChange = { v -> vm.settleAmountText = v.filter { it.isDigit() || it == '.' || it == ',' } },
+            label = { Text(stringResource(R.string.label_amount, vm.currency)) },
+            singleLine = true,
+            isError = vm.settleAmountError != null,
+            supportingText = vm.settleAmountError?.let { { Text(it.asString()) } },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            textStyle = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Text(stringResource(R.string.label_payor), style = MaterialTheme.typography.titleMedium)
+        setup.participants.forEach { person ->
+            PersonRadio(person, selected = vm.settlePayor == person, onClick = { vm.pickPayor(person) })
+        }
+
+        Text(stringResource(R.string.label_payee), style = MaterialTheme.typography.titleMedium)
+        setup.participants.forEach { person ->
+            PersonRadio(person, selected = vm.settlePayee == person, onClick = { vm.pickPayee(person) })
+        }
+
+        Button(
+            onClick = vm::toSettleConfirm,
+            enabled = vm.canGoToSettleConfirm,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(stringResource(R.string.action_next)) }
+    }
+}
+
+@Composable
+private fun SettlementConfirmScreen(vm: ExpenseViewModel) {
+    val setup = vm.setup ?: return
+    val amount = vm.settleAmount ?: return
+    ScreenColumn {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SummaryRow(stringResource(R.string.summary_amount), vm.format(amount))
+                SummaryRow(stringResource(R.string.summary_payor), vm.settlePayor.orEmpty())
+                SummaryRow(stringResource(R.string.summary_payee), vm.settlePayee.orEmpty())
+                SummaryRow(stringResource(R.string.summary_date), LocalDate.now().toString())
+                HorizontalDivider()
+                Text(
+                    stringResource(R.string.will_be_added_to_settlement, setup.layout.tab),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = vm::back, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_back)) }
+            Button(onClick = vm::confirmSettlement, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.title_confirm)) }
+        }
+    }
+}
+
+@Composable
+private fun SettlementDoneScreen(vm: ExpenseViewModel) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("✓", fontSize = 72.sp, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.settlement_saved), style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.written_to_row, vm.savedRow, vm.setup?.layout?.tab.orEmpty()),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = vm::newSettlement) { Text(stringResource(R.string.add_another_settlement)) }
+        TextButton(onClick = vm::openExpense) { Text(stringResource(R.string.back_to_expenses)) }
     }
 }
 
