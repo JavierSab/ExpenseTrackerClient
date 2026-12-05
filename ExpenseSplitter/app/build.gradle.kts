@@ -20,8 +20,8 @@ android {
         applicationId = cfg("expense.applicationId", "com.example.expensesplitter")
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
 
         buildConfigField("String", "SETUP_TAB", cfg("expense.setupTab", "Setup").javaLiteral())
         buildConfigField("String", "PARTICIPANTS_RANGE", cfg("expense.participantsRange", "A2:A").javaLiteral())
